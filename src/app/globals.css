@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  --portal-bg-dark: #0a111e;
+  --portal-bg-light: #f4f6f9;
+  --portal-sidebar-dark: #111827;
+  --portal-sidebar-light: #111827;
+  --portal-card-dark: #111c30;
+  --portal-card-light: #ffffff;
+  --portal-elevated-dark: #16233b;
+  --portal-elevated-light: #f8fafc;
+  --portal-border-dark: #1e293b;
+  --portal-border-light: #e2e8f0;
+  --portal-ink-dark: #f8fafc;
+  --portal-ink-light: #0f172a;
+  --portal-muted-dark: #94a3b8;
+  --portal-muted-light: #64748b;
+  --portal-nav-active-dark: #1e293b;
+  --portal-nav-active-light: #1e293b;
+
+  --portal-bg: var(--portal-bg-light);
+  --portal-sidebar: var(--portal-sidebar-light);
+  --portal-card: var(--portal-card-light);
+  --portal-elevated: var(--portal-elevated-light);
+  --portal-border: var(--portal-border-light);
+  --portal-ink: var(--portal-ink-light);
+  --portal-muted: var(--portal-muted-light);
+  --portal-nav-active: var(--portal-nav-active-light);
+
+  --portal-accent: #2e3b4e;
+  --portal-accent-hover: #1e293b;
+  --portal-sky: #0284c7;
+  --portal-accent-text: #0369a1;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --portal-bg: light-dark(var(--portal-bg-light), var(--portal-bg-dark));
+    --portal-sidebar: light-dark(var(--portal-sidebar-light), var(--portal-sidebar-dark));
+    --portal-card: light-dark(var(--portal-card-light), var(--portal-card-dark));
+    --portal-elevated: light-dark(var(--portal-elevated-light), var(--portal-elevated-dark));
+    --portal-border: light-dark(var(--portal-border-light), var(--portal-border-dark));
+    --portal-ink: light-dark(var(--portal-ink-light), var(--portal-ink-dark));
+    --portal-muted: light-dark(var(--portal-muted-light), var(--portal-muted-dark));
+    --portal-nav-active: light-dark(var(--portal-nav-active-light), var(--portal-nav-active-dark));
+    --portal-accent-text: light-dark(#0369a1, #38bdf8);
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  accent-color: var(--portal-accent);
+}
+
+body {
+  background-color: var(--portal-bg);
+  color: var(--portal-ink);
+  font-family: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+:where(a:any-link, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--portal-sky);
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Native <dialog> modal scroll containment (per dialog guide) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
