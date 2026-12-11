@@ -54,3 +54,20 @@ export const createHelpSchema = z.object({
 export const updateProfileSchema = z.object({
   statusNote: z.string().trim().min(2).max(180),
 });
+
+export const chatRequestSchema = z.object({
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z
+          .string()
+          .trim()
+          .min(1, "Message cannot be empty.")
+          .max(6000, "Message is too long."),
+      })
+    )
+    .min(1, "Send at least one message.")
+    .max(24, "Conversation window limit reached; please clear or start fresh."),
+  model: z.string().trim().min(2).max(120).optional(),
+});

@@ -6,7 +6,11 @@ import {
   signSessionToken,
   verifyPasscode,
 } from "@/lib/auth";
-import { findUserByEmail, PortalConfigError } from "@/lib/db";
+import {
+  findUserByEmail,
+  PortalConfigError,
+  recordAttendanceLogin,
+} from "@/lib/db";
 import { loginSchema } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +46,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await recordAttendanceLogin(user.id);
     const token = signSessionToken(user.id);
     const response = NextResponse.json(
       { ok: true, user: sanitizeUser(user) },

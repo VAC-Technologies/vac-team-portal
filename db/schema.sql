@@ -57,3 +57,15 @@ CREATE TABLE IF NOT EXISTS portal_help_messages (
   status VARCHAR(32) NOT NULL DEFAULT 'Open',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS portal_attendance (
+  id UUID PRIMARY KEY,
+  user_id VARCHAR(64) NOT NULL,
+  work_date VARCHAR(16) NOT NULL,
+  login_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  logout_at TIMESTAMPTZ,
+  duration_minutes INTEGER NOT NULL DEFAULT 0,
+  status VARCHAR(24) NOT NULL DEFAULT 'Signed In',
+  sessions_count INTEGER NOT NULL DEFAULT 1,
+  UNIQUE (user_id, work_date)
+);

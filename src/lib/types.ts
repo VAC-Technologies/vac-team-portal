@@ -15,12 +15,35 @@ export type FeedTag =
 
 export type PortalSection =
   | "dashboard"
+  | "attendance"
   | "feed"
   | "projects"
   | "tasks"
+  | "assistant"
   | "team"
   | "docs"
   | "profile";
+
+export interface AttendanceRecord {
+  id: string;
+  userId: string;
+  workDate: string;
+  loginAt: string;
+  logoutAt: string | null;
+  durationMinutes: number;
+  status: "Signed In" | "Logged Out";
+  sessionsCount: number;
+}
+
+export type GroqModelId = string;
+
+export interface PortalChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+  model?: string;
+}
 
 export interface PublicUser {
   id: string;
@@ -98,6 +121,7 @@ export interface PortalBootstrapPayload {
   tasks: PortalTask[];
   feed: PortalFeedPost[];
   helpMessages: PortalHelpMessage[];
+  attendance: AttendanceRecord[];
   leads: WebsiteLead[];
   storage: "postgresql" | "local-dev-file";
 }

@@ -4,11 +4,14 @@ import path from "node:path";
 import { Pool } from "pg";
 import { sanitizeUser } from "./auth";
 import {
+  buildSeedAttendanceData,
   buildSeedUsers,
   buildSeedWorkspaceData,
+  getIstWorkDate,
   type SeedUserRecord,
 } from "./seed-data";
 import type {
+  AttendanceRecord,
   PortalBootstrapPayload,
   PortalFeedPost,
   PortalHelpMessage,
@@ -27,6 +30,7 @@ interface LocalPortalStore {
   tasks: PortalTask[];
   feed: PortalFeedPost[];
   helpMessages: PortalHelpMessage[];
+  attendance?: AttendanceRecord[];
 }
 
 declare global {
@@ -142,6 +146,19 @@ async function ensurePostgresReady(): Promise<void> {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS portal_attendance (
+          id UUID PRIMARY KEY,
+          user_id VARCHAR(64) NOT NULL,
+          work_date VARCHAR(16) NOT NULL,
+          login_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          logout_at TIMESTAMPTZ,
+          duration_minutes INTEGER NOT NULL DEFAULT 0,
+          status VARCHAR(24) NOT NULL DEFAULT 'Signed In',
+          sessions_count INTEGER NOT NULL DEFAULT 1,
+          UNIQUE (user_id, work_date)
+        );
+      `);
 
       // Seed users if empty
       const userCount = await pool.query<{ cnt: string }>(
@@ -214,6 +231,30 @@ async function ensurePostgresReady(): Promise<void> {
           );
         }
       }
+
+      // Seed historical daily attendance records if empty
+      const attCount = await pool.query<{ cnt: string }>(
+        "SELECT COUNT(*)::text AS cnt FROM portal_attendance"
+      );
+      if (Number(attCount.rows[0]?.cnt || "0") === 0) {
+        for (const a of buildSeedAttendanceData()) {
+          await pool.query(
+            `INSERT INTO portal_attendance (id, user_id, work_date, login_at, logout_at, duration_minutes, status, sessions_count)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             ON CONFLICT (user_id, work_date) DO NOTHING`,
+            [
+              a.id,
+              a.userId,
+              a.workDate,
+              a.loginAt,
+              a.logoutAt,
+              a.durationMinutes,
+              a.status,
+              a.sessionsCount,
+            ]
+          );
+        }
+      }
     })().catch((err) => {
       globalThis.__vacPortalReady = undefined;
       throw err;
@@ -226,7 +267,46 @@ async function ensurePostgresReady(): Promise<void> {
 async function readLocalStore(): Promise<LocalPortalStore> {
   try {
     const raw = await fs.readFile(LOCAL_STORE_FILE, "utf8");
-    return JSON.parse(raw) as LocalPortalStore;
+    const parsed = JSON.parse(raw) as LocalPortalStore;
+    let dirty = false;
+
+    if (!Array.isArray(parsed.attendance)) {
+      parsed.attendance = buildSeedAttendanceData();
+      dirty = true;
+    }
+
+    const legacyCategoryMap: Record<string, string> = {
+      "Mobile Application": "Transportation Projects",
+      "Automation & Backend": "Enterprise & Platforms",
+      "Web & Lead Engine": "Enterprise & Platforms",
+      "Marketing & BDE": "Enterprise & Platforms",
+    };
+
+    parsed.projects = parsed.projects.map((p) => {
+      const mapped = legacyCategoryMap[p.category];
+      if (mapped) {
+        dirty = true;
+        return { ...p, category: mapped };
+      }
+      return p;
+    });
+
+    const seed = buildSeedWorkspaceData();
+    const existingSlugs = new Set(parsed.projects.map((p) => p.slug));
+    for (const sp of seed.projects) {
+      if (
+        (sp.slug === "vac-edulearn-lms" || sp.slug === "cartpulse-commerce-engine") &&
+        !existingSlugs.has(sp.slug)
+      ) {
+        parsed.projects.push(sp);
+        dirty = true;
+      }
+    }
+
+    if (dirty) {
+      await writeLocalStore(parsed);
+    }
+    return parsed;
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") {
       const seed = buildSeedWorkspaceData();
@@ -236,6 +316,7 @@ async function readLocalStore(): Promise<LocalPortalStore> {
         tasks: seed.tasks,
         feed: seed.feed,
         helpMessages: seed.helpMessages,
+        attendance: seed.attendance,
       };
       await writeLocalStore(initial);
       return initial;
@@ -336,6 +417,7 @@ export async function findPublicUserById(userId: string): Promise<PublicUser | n
 }
 
 export async function getPortalBootstrap(currentUser: PublicUser): Promise<PortalBootstrapPayload> {
+  await ensureTodayAttendanceOnAccess(currentUser.id);
   const mode = assertStorageMode();
 
   if (mode === "local-dev-file") {
@@ -347,6 +429,9 @@ export async function getPortalBootstrap(currentUser: PublicUser): Promise<Porta
       tasks: store.tasks,
       feed: store.feed,
       helpMessages: store.helpMessages,
+      attendance: [...(store.attendance ?? [])].sort((a, b) =>
+        b.workDate.localeCompare(a.workDate)
+      ),
       leads: [],
       storage: "local-dev-file",
     };
@@ -355,7 +440,7 @@ export async function getPortalBootstrap(currentUser: PublicUser): Promise<Porta
   const pool = getPool();
   await ensurePostgresReady();
 
-  const [usersRes, projRes, tasksRes, feedRes, helpRes] = await Promise.all([
+  const [usersRes, projRes, tasksRes, feedRes, helpRes, attRes] = await Promise.all([
     pool.query<{
       id: string;
       name: string;
@@ -409,6 +494,16 @@ export async function getPortalBootstrap(currentUser: PublicUser): Promise<Porta
       status: string;
       created_at: Date;
     }>(`SELECT * FROM portal_help_messages ORDER BY created_at DESC LIMIT 20`),
+    pool.query<{
+      id: string;
+      user_id: string;
+      work_date: string;
+      login_at: Date;
+      logout_at: Date | null;
+      duration_minutes: number;
+      status: string;
+      sessions_count: number;
+    }>(`SELECT * FROM portal_attendance ORDER BY work_date DESC, login_at DESC LIMIT 120`),
   ]);
 
   // Also optionally load website inquiries if both apps share the same Neon/Postgres DB
@@ -505,6 +600,16 @@ export async function getPortalBootstrap(currentUser: PublicUser): Promise<Porta
       message: r.message,
       status: r.status,
       createdAt: r.created_at.toISOString(),
+    })),
+    attendance: attRes.rows.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      workDate: r.work_date,
+      loginAt: r.login_at.toISOString(),
+      logoutAt: r.logout_at ? r.logout_at.toISOString() : null,
+      durationMinutes: r.duration_minutes,
+      status: r.status as AttendanceRecord["status"],
+      sessionsCount: r.sessions_count,
     })),
     leads,
     storage: "postgresql",
@@ -841,4 +946,160 @@ export async function checkPortalHealth(): Promise<{ storage: string }> {
   await ensurePostgresReady();
   await pool.query("SELECT 1");
   return { storage: "postgresql" };
+}
+
+export async function recordAttendanceLogin(userId: string): Promise<AttendanceRecord> {
+  const mode = assertStorageMode();
+  const nowIso = new Date().toISOString();
+  const workDate = getIstWorkDate();
+
+  if (mode === "local-dev-file") {
+    const store = await readLocalStore();
+    const list = store.attendance ?? [];
+    const idx = list.findIndex(
+      (a) => a.userId === userId && a.workDate === workDate
+    );
+    if (idx === -1) {
+      const rec: AttendanceRecord = {
+        id: randomUUID(),
+        userId,
+        workDate,
+        loginAt: nowIso,
+        logoutAt: null,
+        durationMinutes: 0,
+        status: "Signed In",
+        sessionsCount: 1,
+      };
+      list.unshift(rec);
+      store.attendance = list;
+      await writeLocalStore(store);
+      return rec;
+    }
+    const existing = list[idx];
+    const updated: AttendanceRecord = {
+      ...existing,
+      logoutAt: null,
+      status: "Signed In",
+      sessionsCount: existing.sessionsCount + 1,
+    };
+    list[idx] = updated;
+    store.attendance = list;
+    await writeLocalStore(store);
+    return updated;
+  }
+
+  const pool = getPool();
+  await ensurePostgresReady();
+  const id = randomUUID();
+  const res = await pool.query<{
+    id: string;
+    user_id: string;
+    work_date: string;
+    login_at: Date;
+    logout_at: Date | null;
+    duration_minutes: number;
+    status: string;
+    sessions_count: number;
+  }>(
+    `INSERT INTO portal_attendance (id, user_id, work_date, login_at, logout_at, duration_minutes, status, sessions_count)
+     VALUES ($1, $2, $3, $4, NULL, 0, 'Signed In', 1)
+     ON CONFLICT (user_id, work_date)
+     DO UPDATE SET
+       logout_at = NULL,
+       status = 'Signed In',
+       sessions_count = portal_attendance.sessions_count + 1
+     RETURNING *`,
+    [id, userId, workDate, nowIso]
+  );
+  const r = res.rows[0];
+  return {
+    id: r.id,
+    userId: r.user_id,
+    workDate: r.work_date,
+    loginAt: r.login_at.toISOString(),
+    logoutAt: r.logout_at ? r.logout_at.toISOString() : null,
+    durationMinutes: r.duration_minutes,
+    status: r.status as AttendanceRecord["status"],
+    sessionsCount: r.sessions_count,
+  };
+}
+
+export async function ensureTodayAttendanceOnAccess(userId: string): Promise<void> {
+  const mode = assertStorageMode();
+  const nowIso = new Date().toISOString();
+  const workDate = getIstWorkDate();
+
+  if (mode === "local-dev-file") {
+    const store = await readLocalStore();
+    const list = store.attendance ?? [];
+    const existing = list.find(
+      (a) => a.userId === userId && a.workDate === workDate
+    );
+    if (!existing) {
+      list.unshift({
+        id: randomUUID(),
+        userId,
+        workDate,
+        loginAt: nowIso,
+        logoutAt: null,
+        durationMinutes: 0,
+        status: "Signed In",
+        sessionsCount: 1,
+      });
+      store.attendance = list;
+      await writeLocalStore(store);
+    }
+    return;
+  }
+
+  const pool = getPool();
+  await ensurePostgresReady();
+  await pool.query(
+    `INSERT INTO portal_attendance (id, user_id, work_date, login_at, logout_at, duration_minutes, status, sessions_count)
+     VALUES ($1, $2, $3, $4, NULL, 0, 'Signed In', 1)
+     ON CONFLICT (user_id, work_date) DO NOTHING`,
+    [randomUUID(), userId, workDate, nowIso]
+  );
+}
+
+export async function recordAttendanceLogout(userId: string): Promise<void> {
+  const mode = assertStorageMode();
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const workDate = getIstWorkDate(now);
+
+  if (mode === "local-dev-file") {
+    const store = await readLocalStore();
+    const list = store.attendance ?? [];
+    const idx = list.findIndex(
+      (a) => a.userId === userId && a.workDate === workDate
+    );
+    if (idx !== -1) {
+      const existing = list[idx];
+      const elapsedMins = Math.max(
+        1,
+        Math.round((now.getTime() - new Date(existing.loginAt).getTime()) / 60_000)
+      );
+      list[idx] = {
+        ...existing,
+        logoutAt: nowIso,
+        durationMinutes: Math.max(existing.durationMinutes, elapsedMins),
+        status: "Logged Out",
+      };
+      store.attendance = list;
+      await writeLocalStore(store);
+    }
+    return;
+  }
+
+  const pool = getPool();
+  await ensurePostgresReady();
+  await pool.query(
+    `UPDATE portal_attendance
+     SET logout_at = $3,
+         status = 'Logged Out',
+         duration_minutes = GREATEST(duration_minutes, GREATEST(1, FLOOR(EXTRACT(EPOCH FROM ($3::timestamptz - login_at)) / 60)::int))
+     WHERE user_id = $1 AND work_date = $2`,
+    [userId, workDate, nowIso]
+  );
 }

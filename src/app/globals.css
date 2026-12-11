@@ -31,8 +31,65 @@
 
   --portal-accent: #2e3b4e;
   --portal-accent-hover: #1e293b;
+  --portal-accent-soft: rgba(46, 59, 78, 0.14);
   --portal-sky: #0284c7;
   --portal-accent-text: #0369a1;
+  --portal-sidebar-active-bg: #1e293b;
+  --portal-sidebar-active-border: #ffffff;
+}
+
+:root[data-portal-theme="slate"] {
+  --portal-accent: light-dark(#2e3b4e, #334155);
+  --portal-accent-hover: light-dark(#1e293b, #475569);
+  --portal-accent-soft: light-dark(rgba(46, 59, 78, 0.12), rgba(148, 163, 184, 0.16));
+  --portal-accent-text: light-dark(#0369a1, #94a3b8);
+  --portal-sidebar-active-bg: #1e293b;
+  --portal-sidebar-active-border: #ffffff;
+}
+
+:root[data-portal-theme="default"] {
+  --portal-accent: #1d4ed8;
+  --portal-accent-hover: #1e40af;
+  --portal-accent-soft: rgba(37, 99, 235, 0.15);
+  --portal-accent-text: light-dark(#1d4ed8, #60a5fa);
+  --portal-sidebar-active-bg: rgba(37, 99, 235, 0.24);
+  --portal-sidebar-active-border: #60a5fa;
+}
+
+:root[data-portal-theme="indigo"] {
+  --portal-accent: #4f46e5;
+  --portal-accent-hover: #4338ca;
+  --portal-accent-soft: rgba(79, 70, 229, 0.16);
+  --portal-accent-text: light-dark(#4338ca, #818cf8);
+  --portal-sidebar-active-bg: rgba(79, 70, 229, 0.25);
+  --portal-sidebar-active-border: #818cf8;
+}
+
+:root[data-portal-theme="ocean"] {
+  --portal-accent: #0284c7;
+  --portal-accent-hover: #0369a1;
+  --portal-accent-soft: rgba(2, 132, 199, 0.15);
+  --portal-accent-text: light-dark(#0369a1, #38bdf8);
+  --portal-sidebar-active-bg: rgba(2, 132, 199, 0.24);
+  --portal-sidebar-active-border: #38bdf8;
+}
+
+:root[data-portal-theme="forest"] {
+  --portal-accent: #059669;
+  --portal-accent-hover: #047857;
+  --portal-accent-soft: rgba(5, 150, 105, 0.15);
+  --portal-accent-text: light-dark(#047857, #34d399);
+  --portal-sidebar-active-bg: rgba(5, 150, 105, 0.24);
+  --portal-sidebar-active-border: #34d399;
+}
+
+:root[data-portal-theme="sunset"] {
+  --portal-accent: #d9531e;
+  --portal-accent-hover: #b84214;
+  --portal-accent-soft: rgba(217, 83, 30, 0.16);
+  --portal-accent-text: light-dark(#c2410c, #fb923c);
+  --portal-sidebar-active-bg: rgba(217, 83, 30, 0.24);
+  --portal-sidebar-active-border: #fb923c;
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {

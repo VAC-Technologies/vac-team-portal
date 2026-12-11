@@ -1,16 +1,24 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { ExternalLink, GitBranch, X } from "lucide-react";
 import type {
   CoverTheme,
   PortalHelpMessage,
   PortalProject,
   PortalTask,
+  ProjectStatus,
   PublicUser,
   TaskPriority,
   TaskStatus,
 } from "@/lib/types";
+
+export const PROJECT_SECTORS = [
+  "Transportation Projects",
+  "Educational Projects",
+  "E-Commerce Projects",
+  "Enterprise & Platforms",
+] as const;
 
 interface NewProjectDialogProps {
   open: boolean;
@@ -29,7 +37,7 @@ export function NewProjectDialog({
 }: NewProjectDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("Client MVP");
+  const [category, setCategory] = useState<string>("Transportation Projects");
   const [summary, setSummary] = useState("");
   const [techInput, setTechInput] = useState("Next.js, TypeScript, PostgreSQL");
   const [repoUrl, setRepoUrl] = useState("");
@@ -138,15 +146,21 @@ export function NewProjectDialog({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="proj-cat" className="block text-xs font-semibold mb-1">
-              Category *
+              Project Sector *
             </label>
-            <input
+            <select
               id="proj-cat"
               required
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               className="w-full min-h-[42px] rounded-lg border border-[var(--portal-border)] bg-[var(--portal-elevated)] px-3 py-2 text-sm"
-            />
+            >
+              {PROJECT_SECTORS.map((sec) => (
+                <option key={sec} value={sec}>
+                  {sec}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label htmlFor="proj-lead" className="block text-xs font-semibold mb-1">
@@ -253,7 +267,7 @@ export function NewProjectDialog({
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2 rounded-lg bg-[#2E3B4E] hover:bg-[#1E293B] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+            className="px-5 py-2 rounded-lg bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
           >
             {saving ? "Saving..." : "Create Project"}
           </button>
@@ -489,7 +503,7 @@ export function NewTaskDialog({
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2 rounded-lg bg-[#2E3B4E] hover:bg-[#1E293B] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+            className="px-5 py-2 rounded-lg bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
           >
             {saving ? "Adding..." : "Add Task"}
           </button>
@@ -623,7 +637,7 @@ export function HelpCenterDialog({
             <button
               type="submit"
               disabled={sending}
-              className="px-5 py-2 rounded-lg bg-[#2E3B4E] hover:bg-[#1E293B] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              className="px-5 py-2 rounded-lg bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
             >
               {sending ? "Sending..." : "Send Message"}
             </button>
@@ -652,6 +666,192 @@ export function HelpCenterDialog({
           </div>
         )}
       </div>
+    </dialog>
+  );
+}
+
+interface ProjectInfoDialogProps {
+  project: PortalProject | null;
+  leadName: string;
+  openTasksCount: number;
+  onClose: () => void;
+  onOpenTasks: (projectId: string) => void;
+  onUpdateProject: (
+    projectId: string,
+    patch: { status?: ProjectStatus; progress?: number },
+  ) => void;
+}
+
+export function ProjectInfoDialog({
+  project,
+  leadName,
+  openTasksCount,
+  onClose,
+  onOpenTasks,
+  onUpdateProject,
+}: ProjectInfoDialogProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (project && !dialog.open) {
+      dialog.showModal();
+    } else if (!project && dialog.open) {
+      dialog.close();
+    }
+  }, [project]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="project-info-heading"
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) onClose();
+      }}
+      className="m-auto w-full max-w-lg rounded-2xl border border-[var(--portal-border)] bg-[var(--portal-card)] text-[var(--portal-ink)] p-0 shadow-2xl"
+    >
+      {project && (
+        <>
+          <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-[var(--portal-border)]">
+            <div>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--portal-accent-text)]">
+                {project.category}
+              </span>
+              <h1 id="project-info-heading" className="text-lg font-bold mt-0.5">
+                {project.title}
+              </h1>
+            </div>
+            <button
+              type="button"
+              autoFocus
+              onClick={onClose}
+              aria-label="Close project details"
+              className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-[var(--portal-muted)] hover:bg-[var(--portal-elevated)] cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="p-6 space-y-5 text-sm">
+            <p className="text-[var(--portal-muted)] leading-relaxed">
+              {project.summary}
+            </p>
+
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--portal-border)] bg-[var(--portal-elevated)] p-3.5 text-xs">
+              <div>
+                <p className="text-[var(--portal-muted)]">Project Lead</p>
+                <p className="font-semibold mt-0.5">{leadName}</p>
+              </div>
+              <div>
+                <p className="text-[var(--portal-muted)]">Open Sprint Tasks</p>
+                <p className="font-semibold mt-0.5">{openTasksCount} task(s)</p>
+              </div>
+              <div>
+                <label
+                  htmlFor="info-status-select"
+                  className="block text-[var(--portal-muted)] mb-1"
+                >
+                  Current Status
+                </label>
+                <select
+                  id="info-status-select"
+                  value={project.status}
+                  onChange={(e) =>
+                    onUpdateProject(project.id, {
+                      status: e.target.value as ProjectStatus,
+                    })
+                  }
+                  className="w-full rounded-md border border-[var(--portal-border)] bg-[var(--portal-card)] px-2 py-1 text-xs font-semibold cursor-pointer"
+                >
+                  {(["Active", "In Review", "Planning", "Shipped"] as const).map(
+                    (s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </div>
+              <div>
+                <p className="text-[var(--portal-muted)] mb-1">
+                  Progress ({project.progress}%)
+                </p>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  aria-label="Update project progress"
+                  value={project.progress}
+                  onChange={(e) =>
+                    onUpdateProject(project.id, {
+                      progress: Number(e.target.value),
+                    })
+                  }
+                  className="w-full cursor-pointer"
+                />
+              </div>
+            </div>
+
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--portal-muted)] mb-2">
+                Tech Stack
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {project.techStack.map((tech) => (
+                  <span
+                    key={tech}
+                    className="font-mono text-[11px] px-2.5 py-0.5 rounded border border-[var(--portal-border)] bg-[var(--portal-elevated)] text-[var(--portal-muted)]"
+                  >
+                    {tech}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-[var(--portal-border)] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 text-xs">
+                {project.repoUrl && (
+                  <a
+                    href={project.repoUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--portal-accent-text)] hover:underline"
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    GitHub
+                  </a>
+                )}
+                {project.liveUrl && (
+                  <a
+                    href={project.liveUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--portal-accent-text)] hover:underline"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Live App
+                  </a>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const pid = project.id;
+                  onClose();
+                  onOpenTasks(pid);
+                }}
+                className="px-4 py-2 rounded-lg bg-[var(--portal-accent)] hover:bg-[var(--portal-accent-hover)] text-white text-xs font-semibold cursor-pointer"
+              >
+                Open Project Tasks
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </dialog>
   );
 }

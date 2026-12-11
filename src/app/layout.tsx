@@ -30,14 +30,16 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-portal-theme="slate"
       className={`${plusJakartaSans.variable} ${jetBrainsMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <head>
         <meta name="color-scheme" content="light" />
         <script
           dangerouslySetInnerHTML={{
             __html:
-              'try{var s=localStorage.getItem("vac-portal-scheme");if(s==="light"||s==="dark"){document.querySelector(\'meta[name="color-scheme"]\').content=s;}}catch(e){}',
+              'try{var m=localStorage.getItem("vac-portal-mode");var cs="light";if(m==="dark"){cs="dark";}else if(m==="system"){cs=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}else if(!m){var old=localStorage.getItem("vac-portal-scheme");if(old==="dark")cs="dark";}document.querySelector(\'meta[name="color-scheme"]\').content=cs;var t=localStorage.getItem("vac-portal-theme");if(t==="default"||t==="indigo"||t==="ocean"||t==="forest"||t==="sunset"||t==="slate"){document.documentElement.setAttribute("data-portal-theme",t);}var d=localStorage.getItem("vac-portal-density");if(d==="compact"||d==="comfortable"){document.documentElement.setAttribute("data-portal-density",d);}}catch(e){}',
           }}
         />
       </head>

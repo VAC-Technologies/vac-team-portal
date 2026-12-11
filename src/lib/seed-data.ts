@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { hashPasscode } from "./auth";
 import type {
+  AttendanceRecord,
   PortalFeedPost,
   PortalHelpMessage,
   PortalProject,
@@ -74,10 +75,13 @@ export function buildSeedWorkspaceData(): {
   tasks: PortalTask[];
   feed: PortalFeedPost[];
   helpMessages: PortalHelpMessage[];
+  attendance: AttendanceRecord[];
 } {
   const now = new Date().toISOString();
 
   const pKkrtcId = randomUUID();
+  const pEduId = randomUUID();
+  const pEcomId = randomUUID();
   const pTechnovaId = randomUUID();
   const pWebsiteId = randomUUID();
   const pGrowthId = randomUUID();
@@ -87,7 +91,7 @@ export function buildSeedWorkspaceData(): {
       id: pKkrtcId,
       slug: "kkrtc-transit-utility",
       title: "KKRTC Transit Utility",
-      category: "Mobile Application",
+      category: "Transportation Projects",
       summary:
         "Mobile-first commuter and bus route lookup application engineered in Dart and Flutter for Android and iOS across Karnataka.",
       status: "Active",
@@ -100,10 +104,42 @@ export function buildSeedWorkspaceData(): {
       updatedAt: now,
     },
     {
+      id: pEduId,
+      slug: "vac-edulearn-lms",
+      title: "VAC EduLearn LMS",
+      category: "Educational Projects",
+      summary:
+        "Modular cohort learning workspace with live bootcamps, skill tracks, student certificates, and AI study assistant integration.",
+      status: "Active",
+      progress: 70,
+      techStack: ["Next.js", "TypeScript", "PostgreSQL", "Groq AI"],
+      repoUrl: "",
+      liveUrl: "",
+      leadId: "usr-raghavendra",
+      coverTheme: "indigo",
+      updatedAt: now,
+    },
+    {
+      id: pEcomId,
+      slug: "cartpulse-commerce-engine",
+      title: "CartPulse Storefront",
+      category: "E-Commerce Projects",
+      summary:
+        "Multi-vendor retail catalog, Razorpay-ready checkout pipeline, real-time inventory sync, and merchant analytics dashboard.",
+      status: "In Review",
+      progress: 84,
+      techStack: ["React", "FastAPI", "PostgreSQL", "Tailwind"],
+      repoUrl: "",
+      liveUrl: "",
+      leadId: "usr-namratha",
+      coverTheme: "amber",
+      updatedAt: now,
+    },
+    {
       id: pTechnovaId,
       slug: "technova-platform",
       title: "Technova Platform",
-      category: "Automation & Backend",
+      category: "Enterprise & Platforms",
       summary:
         "Modular Python-driven workflow automation engine and REST service layer built for technical operations and rapid extensibility.",
       status: "Active",
@@ -119,11 +155,11 @@ export function buildSeedWorkspaceData(): {
       id: pWebsiteId,
       slug: "vac-technologies-website",
       title: "VAC Technologies Website",
-      category: "Web & Lead Engine",
+      category: "Enterprise & Platforms",
       summary:
         "Multilingual company website (EN/KN/HI), Dark Mode, Engagement FAQ, and PostgreSQL project inquiry backend deployed on Vercel.",
-      status: "In Review",
-      progress: 92,
+      status: "Shipped",
+      progress: 96,
       techStack: ["Next.js", "TypeScript", "Tailwind", "PostgreSQL"],
       repoUrl: "https://github.com/VAC-Technologies/vac-technologies-website",
       liveUrl: "https://vac-technologies-website-qwk4.vercel.app/",
@@ -135,7 +171,7 @@ export function buildSeedWorkspaceData(): {
       id: pGrowthId,
       slug: "q1-growth-outreach",
       title: "Q1 Growth & Client Pipeline",
-      category: "Marketing & BDE",
+      category: "Enterprise & Platforms",
       summary:
         "Coordinated brand awareness campaigns, outbound startup prospecting, and proposal templates for Flutter & AI client engagements.",
       status: "Active",
@@ -254,5 +290,64 @@ export function buildSeedWorkspaceData(): {
     tasks,
     feed,
     helpMessages: [],
+    attendance: buildSeedAttendanceData(),
   };
+}
+
+export function getIstWorkDate(date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+  }).format(date);
+}
+
+export function buildSeedAttendanceData(): AttendanceRecord[] {
+  const userIds = [
+    "usr-chetan",
+    "usr-raghavendra",
+    "usr-hemalatha",
+    "usr-namratha",
+  ];
+  const durations = [
+    [495, 450, 420, 480],
+    [510, 465, 435, 445],
+    [470, 480, 0, 460],
+    [525, 440, 415, 495],
+    [485, 470, 450, 0],
+    [440, 425, 410, 430],
+  ];
+
+  const records: AttendanceRecord[] = [];
+  const todayMs = Date.now();
+
+  for (let daysAgo = 6; daysAgo >= 1; daysAgo--) {
+    const dayDate = new Date(todayMs - daysAgo * 86_400_000);
+    const workDate = getIstWorkDate(dayDate);
+    const rowDurs = durations[6 - daysAgo] ?? [460, 440, 420, 450];
+
+    userIds.forEach((userId, idx) => {
+      const mins = rowDurs[idx] ?? 0;
+      if (mins <= 0) return;
+
+      const loginHour = 9 + (idx % 2);
+      const loginMin = 5 + ((daysAgo * 7 + idx * 11) % 35);
+      const loginIso = `${workDate}T${String(loginHour).padStart(2, "0")}:${String(
+        loginMin,
+      ).padStart(2, "0")}:00+05:30`;
+      const loginMs = new Date(loginIso).getTime();
+      const logoutIso = new Date(loginMs + mins * 60_000).toISOString();
+
+      records.push({
+        id: randomUUID(),
+        userId,
+        workDate,
+        loginAt: new Date(loginMs).toISOString(),
+        logoutAt: logoutIso,
+        durationMinutes: mins,
+        status: "Logged Out",
+        sessionsCount: 1,
+      });
+    });
+  }
+
+  return records;
 }

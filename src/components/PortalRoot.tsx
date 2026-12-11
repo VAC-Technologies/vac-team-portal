@@ -29,6 +29,7 @@ export function PortalRoot({ initialData }: PortalRootProps) {
             tasks: json.tasks,
             feed: json.feed,
             helpMessages: json.helpMessages,
+            attendance: json.attendance ?? [],
             leads: json.leads,
             storage: json.storage,
           });

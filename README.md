@@ -26,5 +26,7 @@ Set these environment variables in your deployment settings (see `.env.example`)
 - `DATABASE_URL` — PostgreSQL connection string (Neon, Supabase, etc.)
 - `PORTAL_SESSION_SECRET` — Long random string for HMAC session cookie signing
 - `PORTAL_TEAM_PASSCODE` — Optional passcode override for seeded team accounts
+- `GROQ_API_KEY` — Groq API key (`gsk_...`) for the workspace AI chatbot agent
+- `GROQ_MODEL` — Optional default Groq model (`llama-3.3-70b-versatile` or `llama-3.1-8b-instant`)
 
 Schema tables and seed records are provisioned automatically on first request, or can be applied directly via [db/schema.sql](db/schema.sql).
